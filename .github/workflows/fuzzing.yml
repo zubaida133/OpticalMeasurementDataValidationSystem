@@ -34,7 +34,13 @@ jobs:
         run: |
           mkdir -p corpus_validator
           mkdir -p corpus_parser
+          mkdir -p corpus_statistics
           mkdir -p fuzz-results
+
+      - name: Initialize seed corpus
+        run: |
+          cp fuzz/seeds/parser/* corpus_parser/
+          cp fuzz/seeds/statistics/* corpus_statistics/
 
       - name: Fuzz Measurement Validator
         run: |
@@ -54,6 +60,16 @@ jobs:
             -max_total_time=60 \
             -artifact_prefix=fuzz-results/ \
             2>&1 | tee fuzz-results/parser-log.txt
+
+      - name: Fuzz Measurement Statistics
+        if: ${{ !cancelled() }}
+        run: |
+          set -o pipefail
+          python fuzz/fuzz_statistics.py \
+            corpus_statistics \
+            -max_total_time=60 \
+            -artifact_prefix=fuzz-results/ \
+            2>&1 | tee fuzz-results/statistics-log.txt
 
       - name: Coverage Collection
         if: ${{ !cancelled() }}
@@ -79,5 +95,6 @@ jobs:
             fuzz-results/
             corpus_validator/
             corpus_parser/
+            corpus_statistics/
             fuzz-coverage-report/
             fuzz-coverage.xml

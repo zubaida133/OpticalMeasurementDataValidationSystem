@@ -1,6 +1,8 @@
 """Fuzz testing for optical measurement data parsing."""
 
 import sys
+import tempfile
+from pathlib import Path
 
 import atheris
 
@@ -11,34 +13,46 @@ with atheris.instrument_imports():
 TEST_COUNT = 0
 
 
+@atheris.instrument_func
 def TestOneInput(data):
-    """Test measurement parsing using generated input strings."""
     global TEST_COUNT
     TEST_COUNT += 1
 
-    fdp = atheris.FuzzedDataProvider(data)
-
-    wavelength = fdp.ConsumeUnicodeNoSurrogates(100)
-    intensity = fdp.ConsumeUnicodeNoSurrogates(100)
-
-    row = {
-        "wavelength": wavelength,
-        "intensity": intensity,
-    }
-
     parser = OpticalDataParser()
+    text = data.decode("utf-8", errors="replace")
 
     try:
-        parser.parse_row(row)
+        # Test individual measurement rows.
+        values = text.split(",", 1)
 
-    except InvalidMeasurementError:
-        # Invalid measurement data is expected.
-        pass
+        row = {
+            "wavelength": values[0],
+            "intensity": values[1] if len(values) > 1 else "",
+        }
+
+        try:
+            parser.parse_row(row)
+        except InvalidMeasurementError:
+            pass
+
+        # Test complete CSV files.
+        with tempfile.TemporaryDirectory() as directory:
+            file_path = Path(directory) / "measurements.csv"
+            file_path.write_text(text, encoding="utf-8")
+
+            try:
+                result = parser.parse_csv(file_path)
+
+                assert "valid" in result
+                assert "invalid" in result
+
+            except InvalidMeasurementError:
+                pass
 
     except Exception as error:
         print("\n=== CRASH DETECTED ===")
         print(f"Test Count: {TEST_COUNT}")
-        print(f"Input row: {row!r}")
+        print(f"Input: {text!r}")
         print(f"Unexpected exception: {error}")
         raise
 
