@@ -58,18 +58,15 @@ jobs:
       - name: Coverage Collection
         if: ${{ !cancelled() }}
         run: |
+          coverage erase
           coverage run --source=optical_validator \
-            fuzz/fuzz_validator.py \
-            corpus_validator -runs=0
-
-          coverage run --append --source=optical_validator \
-            fuzz/fuzz_data_parser.py \
-            corpus_parser -runs=0
+            fuzz/replay_corpus.py
 
       - name: Generate Coverage Report
         if: ${{ !cancelled() }}
         run: |
-          coverage report -m
+          set -o pipefail
+          coverage report -m | tee fuzz-results/coverage-summary.txt
           coverage html -d fuzz-coverage-report
           coverage xml -o fuzz-coverage.xml
 
